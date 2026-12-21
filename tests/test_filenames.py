@@ -85,7 +85,7 @@ class FilenameTests(unittest.TestCase):
             path.write_bytes(data)
             result = scan_file(path, {
                 "trusted_executable_sha256": [hashlib.sha256(data).hexdigest()]
-            }, rules_dir=root / "no-yara")
+            })
             self.assertEqual(decide(result).action, "CLEAN")
             self.assertFalse(any(f.analyzer == "filenames" for f in result.findings))
 
@@ -97,7 +97,7 @@ class FilenameTests(unittest.TestCase):
             path.write_bytes(data)
             result = scan_file(path, {
                 "trusted_script_sha256": [hashlib.sha256(data).hexdigest()]
-            }, rules_dir=root / "no-yara")
+            })
             self.assertEqual(decide(result).action, "QUARANTINED")
             self.assertTrue(any(f.code == "DOUBLE_EXTENSION" for f in result.findings))
 
@@ -109,7 +109,7 @@ class FilenameTests(unittest.TestCase):
             path.write_bytes(data)
             result = scan_file(path, {
                 "trusted_executable_sha256": [hashlib.sha256(data).hexdigest()]
-            }, rules_dir=root / "no-yara")
+            })
             self.assertEqual(decide(result).action, "QUARANTINED")
             self.assertTrue(any(f.code == "DOUBLE_EXTENSION" for f in result.findings))
 
@@ -118,6 +118,6 @@ class FilenameTests(unittest.TestCase):
             root = Path(tmp)
             path = root / "factura\uff0epdf\uff0eexe"
             path.write_bytes(b"harmless synthetic text")
-            result = scan_file(path, rules_dir=root / "no-yara")
+            result = scan_file(path)
             self.assertEqual(decide(result).action, "QUARANTINED")
             self.assertTrue(any(f.code == "DOUBLE_EXTENSION" for f in result.findings))
