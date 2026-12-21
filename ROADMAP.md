@@ -14,7 +14,15 @@
 4. **Entropía elevada en ejecutables.** Heurística preliminar; pendiente calibración y falsos positivos.
 5. **PowerShell codificado.** Heurísticas y catálogo parcial; pendiente evaluación de variantes.
 
-**YARA opcional (6–8)**
+**YARA obligatorio, junto al motor propio (6–8)**
+
+El motor propio (catálogo de indicadores + heurísticas) y YARA trabajan
+siempre conjuntamente en cada escaneo. YARA es dependencia obligatoria
+(`requirements.txt`, instalada con el programa, sin paso aparte) y falla
+cerrado: sin motor o sin reglas el veredicto es `ERROR`, nunca `CLEAN`
+en silencio. La misma señal de ambos motores cuenta una sola vez en la
+puntuación. Los puntos 6–8 siguen sin cerrarse: falta validar cobertura
+y falsos positivos con corpus representativo.
 
 6. Indicadores YARA de PowerShell codificado.
 7. Combinaciones YARA de posibles técnicas de inyección en procesos.

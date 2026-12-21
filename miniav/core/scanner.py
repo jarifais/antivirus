@@ -25,6 +25,50 @@ from .yara_engine import rules_version, scan_yara, yara_capability
 SAMPLE_BYTES = 65536
 READ_CHUNK = 1024 * 1024
 
+# Deduplicación de señal entre motores (decisión 2026-12-21): el motor
+# propio (catálogo de indicadores + heurísticas) y YARA trabajan siempre
+# conjuntamente, pero la misma señal no suma dos o tres veces. Cada grupo
+# aporta solo su hallazgo de mayor score; los hallazgos bloqueantes siguen
+# bloqueando aunque su score no sea el que cuenta. SC_BASE64_EXECUTION y
+# PE_HOLLOWING_IMPORTS quedan fuera de grupo: son señales distintas
+# (base64+ejecución y process hollowing), no la misma que la regla YARA.
+SIGNAL_GROUPS = {
+    "SCRIPT_ENCODED_POWERSHELL": "powershell_encoded",
+    "ENCODED_POWERSHELL": "powershell_encoded",
+    "PE_INJECTION_APIS": "process_injection",
+    "PE_REMOTE_THREAD": "process_injection",
+    "PE_REMOTE_MEMORY": "process_injection",
+    "SC_MSHTA_REMOTE": "lolbins",
+    "SC_REMOTE_REGSVR32": "lolbins",
+    "SC_RUNDLL32_JAVASCRIPT": "lolbins",
+    "SC_CERTUTIL_URLCACHE": "lolbins",
+}
+YARA_RULE_SIGNALS = {
+    "MiniAV_PowerShell_Encoded": "powershell_encoded",
+    "MiniAV_Process_Injection_Indicators": "process_injection",
+    "MiniAV_Suspicious_LOLBins": "lolbins",
+}
+
+
+def _signal_group(finding: Finding) -> str | None:
+    if finding.code == "YARA_MATCH":
+        return finding.metadata.get("signal") or YARA_RULE_SIGNALS.get(
+            finding.metadata.get("rule", ""))
+    return SIGNAL_GROUPS.get(finding.code)
+
+
+def deduplicated_score(findings: list[Finding]) -> int:
+    """Suma de scores contando cada grupo de señal una sola vez (su máximo)."""
+    grouped_max: dict[str, int] = {}
+    total = 0
+    for finding in findings:
+        group = _signal_group(finding)
+        if group is None:
+            total += finding.score
+        else:
+            grouped_max[group] = max(grouped_max.get(group, 0), finding.score)
+    return total + sum(grouped_max.values())
+
 
 def _entropy(data: bytes) -> float:
     if not data:
@@ -201,14 +245,19 @@ def scan_file(path: Path | str, config: dict | None = None,
                           "GZIP stream", "BZIP2 stream", "XZ stream"} or suffix in {
                           ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"}:
             errors.append("No existe parser completo para este contenedor")
-        if rules_ver != "none" and yara_ok:
-            yara_matches, yara_err = scan_yara(p, rules_dir,
-                                               int(cfg.get("yara_timeout_seconds", 15)))
-            if yara_err:
-                errors.append(yara_err)
-            for match in yara_matches:
-                findings.append(Finding("YARA_MATCH", "high", 80,
-                                        f"Coincidencia YARA: {match}", "yara", blocking=True))
+        # YARA es obligatorio y corre en cada escaneo, junto al motor
+        # propio. Si el motor o las reglas no están, scan_yara devuelve
+        # error y el análisis queda incompleto: nunca CLEAN en silencio.
+        yara_matches, yara_err = scan_yara(p, rules_dir,
+                                           int(cfg.get("yara_timeout_seconds", 15)))
+        if yara_err:
+            errors.append(yara_err)
+        for match in yara_matches:
+            findings.append(Finding(
+                "YARA_MATCH", "high", 80,
+                f"Coincidencia YARA: {match}", "yara", blocking=True,
+                metadata={"rule": match,
+                          "signal": YARA_RULE_SIGNALS.get(match)}))
         final_stat = p.stat()
         if (before.st_size, before.st_mtime_ns, before.st_ino) != (
             final_stat.st_size, final_stat.st_mtime_ns, final_stat.st_ino):
@@ -217,7 +266,7 @@ def scan_file(path: Path | str, config: dict | None = None,
         errors.append(f"{type(exc).__name__}: {exc}")
     if errors:
         complete = False
-    raw_score = sum(f.score for f in findings) + sum(n.score for n in nested)
+    raw_score = deduplicated_score(findings) + sum(n.score for n in nested)
     score = min(100, raw_score)
     return ScanResult(
         scan_id=uuid.uuid4().hex, path=str(p), size=size,
@@ -229,7 +278,7 @@ def scan_file(path: Path | str, config: dict | None = None,
         score=score, raw_score=raw_score, verdict=verdict(score),
         yara_matches=yara_matches, analysis_complete=complete, errors=errors,
         nested_results=nested, capabilities={
-            "yara": yara_ok, "yara_detail": yara_reason,
+            "yara": yara_ok, "yara_detail": yara_reason, "yara_required": True,
             "zip": True, "rar": False, "7z": False, "deep_pe": False,
             "ml": False, "reconstructed": True,
             "pe": pe_details, "trusted_sha256": trusted_pe,

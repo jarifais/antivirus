@@ -14,7 +14,7 @@ class ScannerTests(unittest.TestCase):
     def scan(self, name, data):
         p = self.root / name
         p.write_bytes(data)
-        result = scan_file(p, rules_dir=self.root / "missing_rules")
+        result = scan_file(p)
         return result, decide(result)
 
     def test_text_is_clean(self):

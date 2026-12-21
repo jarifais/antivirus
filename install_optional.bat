@@ -1,9 +1,9 @@
 @echo off
 cd /d "%~dp0"
-echo Instalando motores opcionales: YARA, 7z y RAR...
-call _python.bat -m pip install --upgrade yara-python py7zr rarfile
+echo Instalando dependencias opcionales (7z y RAR; YARA ya es obligatorio y va en install.bat)...
+call _python.bat -m pip install --upgrade py7zr rarfile
 if errorlevel 1 (
-  echo ERROR: alguna dependencia no pudo instalarse.
+  echo ERROR: alguna dependencia opcional no pudo instalarse.
   exit /b 1
 )
 echo Instalacion terminada.

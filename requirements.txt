@@ -1,0 +1,5 @@
+# Dependencias obligatorias de MiniAntivirus.
+# YARA trabaja siempre junto al motor propio (catálogo + heurísticas);
+# no es opcional y no requiere ningún paso de instalación aparte:
+#   pip install -r requirements.txt   (o install.bat en Windows)
+yara-python==4.5.4

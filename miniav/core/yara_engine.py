@@ -26,16 +26,24 @@ def yara_capability() -> tuple[bool, str]:
 
 
 def scan_yara(path: Path, rules_dir: Path | None, timeout_s: int = 15) -> tuple[list[str], str | None]:
+    """Escanea con YARA, motor obligatorio junto al motor propio.
+
+    Fallo cerrado: sin motor, sin directorio de reglas o sin reglas el
+    resultado es un error de análisis, nunca una lista vacía silenciosa.
+    Así, un archivo jamás sale CLEAN porque YARA no estuviera disponible.
+    """
     global _COMPILED_CACHE_KEY, _COMPILED_CACHE
     if not rules_dir or not rules_dir.exists():
-        return [], None
+        return [], "YARA: directorio de reglas no disponible; análisis incompleto"
     try:
         import yara  # type: ignore
-    except Exception:
-        return [], None
+    except Exception as exc:
+        return [], (f"YARA: motor obligatorio no disponible "
+                    f"({exc.__class__.__name__}); instala las dependencias "
+                    f"con requirements.txt")
     files = sorted(p for p in rules_dir.rglob("*.yar") if p.is_file())
     if not files:
-        return [], None
+        return [], "YARA: no hay reglas .yar en el directorio de reglas; análisis incompleto"
     try:
         key = tuple((str(p.resolve()), p.stat().st_mtime_ns, p.stat().st_size) for p in files)
         if key != _COMPILED_CACHE_KEY or _COMPILED_CACHE is None:
