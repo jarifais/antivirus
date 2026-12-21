@@ -20,7 +20,7 @@ class ScriptTests(unittest.TestCase):
     def run_script(self, name: str, data: bytes, config=None):
         path = self.folder / name
         path.write_bytes(data)
-        result = scan_file(path, config, rules_dir=self.folder / "no-yara")
+        result = scan_file(path, config)
         return result, decide(result)
 
     def test_unknown_benign_script_requires_review(self):
