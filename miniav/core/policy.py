@@ -25,6 +25,10 @@ def decide(result: ScanResult, *, suspicious_threshold: int = 45, review_action:
     # Explicit blocking findings win, including encrypted/noninspectable content.
     if any(f.blocking for f in result.findings) or any(any(f.blocking for f in n.findings) for n in result.nested_results):
         return PolicyDecision("QUARANTINED", "Regla de bloqueo explícita")
+    # YARA es obligatorio: sin motor o sin reglas no hay CLEAN posible,
+    # aunque el resto del análisis hubiera terminado sin errores.
+    if result.capabilities.get("yara") is False or result.rules_version == "none":
+        return PolicyDecision("ERROR", "Motor YARA o reglas no disponibles; análisis incompleto")
     if not result.analysis_complete or result.error or result.errors:
         return PolicyDecision("ERROR", "El análisis no pudo completarse de forma fiable")
     if result.score >= suspicious_threshold:
