@@ -18,7 +18,7 @@ class PETests(unittest.TestCase):
     def scan(self, data, name="setup.exe", config=None):
         file = self.root / name
         file.write_bytes(data)
-        return scan_file(file, config, rules_dir=self.root / "no-yara")
+        return scan_file(file, config)
 
     @unittest.skipUnless(__import__("os").name == "nt", "Windows-only PE smoke test")
     def test_real_windows_pe_is_parseable_without_execution(self):
@@ -31,7 +31,7 @@ class PETests(unittest.TestCase):
         self.assertIn(info.bits, (32, 64))
         self.assertGreater(len(info.sections), 0)
         # Never launch the sample, never equate structural validity with safety.
-        report = scan_file(path, rules_dir=self.root / "no-yara")
+        report = scan_file(path)
         self.assertTrue(report.analysis_complete, report.errors)
         self.assertEqual(decide(report).action, "QUARANTINED")
 
