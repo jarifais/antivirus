@@ -63,12 +63,12 @@ class IndicatorCatalogTests(unittest.TestCase):
             with self.assertRaises(IndicatorCatalogError):
                 load_catalog(path)
 
-    def test_detection_scans_script_without_yara(self):
+    def test_detection_scans_script_with_both_engines(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = root / "sample.ps1"
             path.write_text("Set-MpPreference -DisableRealtimeMonitoring $true", encoding="utf-8")
-            result = scan_file(path, rules_dir=root / "no-yara")
+            result = scan_file(path)
             codes = {finding.code for finding in result.findings}
             self.assertIn("SC_DEFENDER_DISABLE", codes)
             self.assertEqual(decide(result).action, "QUARANTINED")
@@ -79,7 +79,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             root = Path(tmp)
             path = root / "hello.ps1"
             path.write_text("Write-Host Hello", encoding="utf-8")
-            result = scan_file(path, rules_dir=root / "no-yara")
+            result = scan_file(path)
             codes = {finding.code for finding in result.findings}
             self.assertEqual(codes, {"SCRIPT_REVIEW_REQUIRED"})
             self.assertEqual(decide(result).action, "QUARANTINED")
@@ -92,7 +92,7 @@ class IndicatorCatalogTests(unittest.TestCase):
             path.write_bytes(data)
             result = scan_file(path, {
                 "trusted_script_sha256": [hashlib.sha256(data).hexdigest()],
-            }, rules_dir=root / "no-yara")
+            })
             self.assertEqual(decide(result).action, "QUARANTINED")
             self.assertIn("SC_DEFENDER_DISABLE", {f.code for f in result.findings})
 
