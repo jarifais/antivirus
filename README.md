@@ -4,6 +4,22 @@ Proyecto de análisis estático de archivos para la carpeta **Incoming de eMule*
 
 **Estado de la migración:** preparación del repositorio GitHub. El código fuente histórico v0.3.0 se está importando por etapas; el árbol de `main` todavía no debe considerarse una distribución instalable.
 
+## Instalación y motores de detección
+
+MiniAntivirus analiza cada archivo con **dos motores que trabajan siempre conjuntamente**: el motor propio (catálogo JSON de indicadores + heurísticas) y **YARA** (reglas en `miniav/rules/default_rules.yar`). YARA es **obligatorio**, no opcional: se instala con el programa, sin ningún paso aparte.
+
+```text
+pip install -r requirements.txt
+```
+
+En Windows, `install.bat` hace lo mismo. `requirements-optional.txt` solo contiene dependencias realmente opcionales (`py7zr`/`rarfile`, aún sin uso en código).
+
+Si el motor YARA no carga, no hay reglas o el directorio de reglas está vacío, el análisis queda incompleto y el veredicto es `ERROR` (o cuarentena si ya había un hallazgo bloqueante del motor propio): **ningún archivo sale `CLEAN` en silencio porque YARA faltara**, igual que ya ocurría si faltaba el catálogo de indicadores.
+
+La misma señal detectada por ambos motores (PowerShell codificado, inyección en procesos, LOLBins) **cuenta una sola vez** en la puntuación: cada grupo de señal aporta su hallazgo de mayor score y los hallazgos bloqueantes siguen bloqueando. Las señales distintas (p. ej. base64+ejecución o process hollowing) no se fusionan con la regla YARA.
+
+Todavía no hay ejecutable ni instalador empaquetado: la instalación es Python + `requirements.txt`.
+
 ## Desarrollo y colaboración
 
 - [Hoja de ruta de los 16 puntos](ROADMAP.md) y [lista pública y actualizable en GitHub Issues](https://github.com/jarifais/antivirus/issues/9).
