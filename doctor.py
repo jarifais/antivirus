@@ -20,10 +20,20 @@ def yesno(v: bool) -> str:
 def main() -> int:
     print(f"MiniAntivirus {__version__} | Documento Maestro {MASTER_DOCUMENT_VERSION}")
     print(f"Python: {sys.version.split()[0]} | {platform.platform()}")
-    print(f"YARA (yara-python): {yesno(importlib.util.find_spec('yara') is not None)}")
-    print(f"7-Zip (py7zr):      {yesno(importlib.util.find_spec('py7zr') is not None)}")
-    print(f"RAR (rarfile):      {yesno(importlib.util.find_spec('rarfile') is not None)}")
-    print(f"7z CLI:             {shutil.which('7z') or 'no detectado'}")
+    # YARA es obligatorio y trabaja junto al motor propio: sin motor o sin
+    # reglas el análisis falla cerrado y ningún archivo puede salir CLEAN.
+    yara_ok = importlib.util.find_spec("yara") is not None
+    rules = sorted((BASE / "miniav" / "rules").glob("*.yar"))
+    print(f"YARA (yara-python, obligatorio): {yesno(yara_ok)}")
+    print(f"Reglas YARA (.yar):              {len(rules)}")
+    print(f"7-Zip (py7zr, opcional):         {yesno(importlib.util.find_spec('py7zr') is not None)}")
+    print(f"RAR (rarfile, opcional):         {yesno(importlib.util.find_spec('rarfile') is not None)}")
+    print(f"7z CLI:                          {shutil.which('7z') or 'no detectado'}")
+    if not yara_ok or not rules:
+        print("ERROR: falta el motor YARA obligatorio o sus reglas. "
+              "Instala las dependencias con install.bat "
+              "(pip install -r requirements.txt).")
+        return 2
     try:
         cfg = load_config(CONFIG)
         roles = validate_config(cfg, create_outputs=False)
