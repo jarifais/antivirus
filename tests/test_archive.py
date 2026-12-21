@@ -24,7 +24,7 @@ class ArchiveTests(unittest.TestCase):
     def scan(self, items, **limits):
         p = self.root / "test.zip"
         p.write_bytes(zip_bytes(items))
-        return scan_file(p, limits, rules_dir=self.root / "none")
+        return scan_file(p, limits)
 
     def test_clean_zip(self):
         self.assertEqual(decide(self.scan({"readme.txt": b"hi"})).action, "CLEAN")
