@@ -1,3 +1,5 @@
-yara-python
+# Dependencias realmente opcionales. YARA ya no esta aqui: es obligatorio
+# y vive en requirements.txt. py7zr/rarfile todavia no los usa ningun
+# codigo; los contenedores RAR/7z siguen yendo a ERROR (fail-closed).
 py7zr
 rarfile
